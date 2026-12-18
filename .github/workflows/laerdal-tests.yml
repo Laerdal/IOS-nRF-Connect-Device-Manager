@@ -14,5 +14,11 @@ jobs:
     runs-on: macos-15-intel # the arm64 macos runners are often out of capacity
     steps:
       - uses: actions/checkout@v4
-      - name: swift test
-        run: swift test --filter iOSMcuManagerLibraryTests
+
+      # on an ios simulator because iOSOtaLibrary does not build for macos (swift test would build it too)
+      - name: xcodebuild test
+        run: |
+          set -euo pipefail
+          udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")))')
+          echo "simulator: $udid"
+          xcodebuild test -scheme iOSMcuManagerLibrary-Package -destination "id=$udid" -only-testing:iOSMcuManagerLibraryTests
