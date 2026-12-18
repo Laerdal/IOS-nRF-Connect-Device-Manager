@@ -73,6 +73,7 @@ public class FirmwareUpgradeManager: FirmwareUpgradeController, ConnectionObserv
         guard self.state != .cancelled || (state == .none || state == .requestMcuMgrParameters) else {
             log(msg: "Rejecting setState(\(state)) call due to cancelled firmware upgrade.", atLevel: .debug)
             delegate?.upgradeDidCancel(state: state)
+            objc_sync_exit(self)
             return
         }
         let previousState = self.state
