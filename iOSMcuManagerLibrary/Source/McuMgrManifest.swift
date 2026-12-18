@@ -69,9 +69,15 @@ extension McuMgrManifest {
         public let mcuBootVersion: String?
         /**
          If not present when parsing a Manifest from .json, slot 1 (Secondary)
-         is assumed as the binary's target.
+         is assumed as the binary's target. See ``declaredSlot`` to tell both cases apart.
          */
-        public let slot: Int
+        public var slot: Int {
+            declaredSlot ?? 1
+        }
+        /**
+         The slot exactly as the Manifest lists it, or `nil` if it lists none.
+         */
+        public let declaredSlot: Int?
         public let type: String
         public let content: ContentType
         public let board: String
@@ -103,7 +109,8 @@ extension McuMgrManifest {
         
         // swiftlint:disable nesting
         enum CodingKeys: String, CodingKey {
-            case size, file, slot
+            case size, file
+            case declaredSlot = "slot"
             case modTime = "modtime"
             case mcuBootVersion = "version_MCUBOOT"
             case type, board, soc
@@ -126,8 +133,7 @@ extension McuMgrManifest {
             soc = try values.decode(String.self, forKey: .soc)
             content = ContentType(rawValue: type) ?? .unknown
             
-            let slotString = try? values.decode(String.self, forKey: .slot)
-            slot = Int(slotString ?? "") ?? 1
+            declaredSlot = try Self.decodeIntIfPresent(from: values, forKey: .declaredSlot)
             
             let version = try? values.decode(String.self, forKey: .mcuBootVersion)
             _mcuBootXipVersion = try? values.decode(String.self, forKey: ._mcuBootXipVersion)
@@ -161,17 +167,28 @@ extension McuMgrManifest {
                 _partition = nil
             }
             _image = try? values.decode(Int.self, forKey: ._image)
-            let imageIndexString = try? values.decode(String.self, forKey: ._imageIndex)
-            guard let imageIndexString else {
-                _imageIndex = nil
-                return
+            _imageIndex = try Self.decodeIntIfPresent(from: values, forKey: ._imageIndex)
+        }
+        
+        /**
+         Manifests list numbers either as JSON numbers or as Strings holding them. A value that is present but is
+         neither must fail the decoding instead of silently falling back to a default image or slot.
+         */
+        private static func decodeIntIfPresent(from values: KeyedDecodingContainer<CodingKeys>, forKey key: CodingKeys) throws -> Int? {
+            guard values.contains(key), !(try values.decodeNil(forKey: key)) else {
+                return nil
             }
             
-            guard let imageIndex = Int(imageIndexString) else {
-                throw DecodingError.dataCorruptedError(forKey: ._imageIndex, in: values,
-                                                       debugDescription: "`imageIndex` could not be parsed from String to Int.")
+            if let number = try? values.decode(Int.self, forKey: key) {
+                return number
             }
-            _imageIndex = imageIndex
+            
+            if let string = try? values.decode(String.self, forKey: key), let number = Int(string) {
+                return number
+            }
+            
+            throw DecodingError.dataCorruptedError(forKey: key, in: values,
+                                                   debugDescription: "`\(key.stringValue)` is neither an Int nor a String holding one.")
         }
     }
 }
