@@ -157,7 +157,7 @@ fileprivate extension McuMgrPackage {
         let envelope: McuMgrSuitEnvelope?
         let resources: [ImageManager.Image]?
         if let envelopeFile = manifest.envelopeFile() {
-            guard let envelopeURL = unzippedURLs.first(where: { $0.absoluteString.contains(envelopeFile.file) }) else {
+            guard let envelopeURL = unzippedURLs.file(named: envelopeFile.file) else {
                 throw McuMgrPackage.Error.manifestImageNotFound
             }
             
@@ -165,7 +165,7 @@ fileprivate extension McuMgrPackage {
             let caches: [ImageManager.Image] = try manifest.files
                 .filter({ $0.content == .suitCache })
                 .compactMap({ file in
-                    guard let imageURL = unzippedURLs.first(where: { $0.absoluteString.contains(file.file) }) else {
+                    guard let imageURL = unzippedURLs.file(named: file.file) else {
                         return nil
                     }
                     let data = try Data(contentsOf: imageURL)
@@ -178,7 +178,7 @@ fileprivate extension McuMgrPackage {
             resources = try manifest.files
                 .filter({ $0.content != .suitEnvelope && $0.content != .suitCache })
                 .compactMap({ file in
-                    guard let imageURL = unzippedURLs.first(where: { $0.absoluteString.contains(file.file) }) else {
+                    guard let imageURL = unzippedURLs.file(named: file.file) else {
                         return nil
                     }
                     let data = try Data(contentsOf: imageURL)
@@ -188,7 +188,7 @@ fileprivate extension McuMgrPackage {
                 })
         } else {
             images = try manifest.files.compactMap { manifestFile -> ImageManager.Image in
-                guard let imageURL = unzippedURLs.first(where: { $0.absoluteString.contains(manifestFile.file) }) else {
+                guard let imageURL = unzippedURLs.file(named: manifestFile.file) else {
                     throw McuMgrPackage.Error.manifestImageNotFound
                 }
                 let imageData = try Data(contentsOf: imageURL)
@@ -203,6 +203,16 @@ fileprivate extension McuMgrPackage {
             try fileManager.removeItem(at: url)
         }
         return McuMgrPackage(images: images, manifest: manifest, envelope: envelope, resources: resources)
+    }
+}
+
+// MARK: - Unzipped Files
+
+fileprivate extension Array where Element == URL {
+    
+    /// The extracted file named exactly `fileName`. Matching by substring would hand `app.bin` the bytes of `net_app.bin`.
+    func file(named fileName: String) -> URL? {
+        first(where: { $0.lastPathComponent == fileName })
     }
 }
 
