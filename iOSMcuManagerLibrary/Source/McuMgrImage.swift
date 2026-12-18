@@ -73,6 +73,8 @@ public class McuMgrImageHeader {
     public static let HEADER_SIZE_OFFSET = 8
     public static let IMAGE_SIZE_OFFSET = 12
     public static let FLAGS_OFFSET = 16
+    /// The size of MCUboot's `struct image_header`.
+    public static let MIN_SIZE = 32
     
     public let magic: UInt32
     public let loadAddr: UInt32
@@ -84,6 +86,10 @@ public class McuMgrImageHeader {
     // __pad2 UInt16
     
     public init(data: Data) throws {
+        // Every read below traps instead of throwing when it runs past the end of the data.
+        guard data.count >= McuMgrImageHeader.MIN_SIZE else {
+            throw McuMgrImageParseError.insufficientData
+        }
         magic = data.read(offset: McuMgrImageHeader.MAGIC_OFFSET)
         loadAddr = data.read(offset: McuMgrImageHeader.LOAD_ADDR_OFFSET)
         headerSize = data.read(offset: McuMgrImageHeader.HEADER_SIZE_OFFSET)
@@ -196,6 +202,9 @@ public struct McuMgrImageTlvInfo {
     public let total: UInt16
     
     public init(data: Data, offset: Int) throws {
+        guard offset >= 0, offset + MemoryLayout<UInt16>.size * 2 <= data.count else {
+            throw McuMgrImageParseError.insufficientData
+        }
         magic = data.read(offset: offset)
         total = data.read(offset: offset + MemoryLayout<UInt16>.size)
         if magic != McuMgrImageTlv.IMG_TLV_UNPROTECTED_INFO_MAGIC
@@ -237,6 +246,9 @@ public class McuMgrImageTlvTrailerEntry {
         offset += MemoryLayout<UInt8>.size
         length = data.read(offset: offset)
         offset += MemoryLayout<UInt16>.size
+        guard offset + Int(length) <= data.count else {
+            throw McuMgrImageParseError.insufficientData
+        }
         value = data[Int(offset)..<Int(offset + Int(length))]
         size = McuMgrImageTlvTrailerEntry.MIN_SIZE + Int(length)
     }
