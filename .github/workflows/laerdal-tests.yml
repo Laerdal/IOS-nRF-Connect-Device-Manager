@@ -19,6 +19,9 @@ jobs:
       - name: xcodebuild test
         run: |
           set -euo pipefail
+          xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1) # 1.15.x needs swift 6.2+ (Task.detached(name:) in iOSOtaLibrary)
+          export DEVELOPER_DIR="$xcode/Contents/Developer"
+          echo "xcode: $xcode"
           udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")))')
           echo "simulator: $udid"
           xcodebuild test -scheme iOSMcuManagerLibrary-Package -destination "id=$udid" -only-testing:iOSMcuManagerLibraryTests -skipPackagePluginValidation -skipMacroValidation
