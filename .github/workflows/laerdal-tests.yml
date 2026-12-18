@@ -1,0 +1,18 @@
+name: laerdal-tests
+
+# laerdal fork only: upstream ships no tests   these cover the zip-package fixes we carry on top of each upstream tag
+
+on:
+  push:
+    branches: [ "laerdal/**" ]
+    tags: [ "*-laerdal.*" ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: swift test
+        run: swift test --filter iOSMcuManagerLibraryTests
