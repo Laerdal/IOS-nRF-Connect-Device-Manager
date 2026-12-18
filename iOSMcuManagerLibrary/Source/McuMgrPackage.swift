@@ -144,6 +144,8 @@ fileprivate extension McuMgrPackage {
         let fileManager = FileManager()
         try fileManager.createDirectory(atPath: unzipLocationPath,
                                         withIntermediateDirectories: false)
+        // Every file is read into memory, so the folder can go on every way out, including the throwing ones.
+        defer { try? fileManager.removeItem(at: unzipLocationURL) }
         try fileManager.unzipItem(at: url, to: unzipLocationURL)
         let unzippedURLs = try fileManager.contentsOfDirectory(at: unzipLocationURL, includingPropertiesForKeys: nil, options: [])
         
@@ -199,9 +201,6 @@ fileprivate extension McuMgrPackage {
             resources = nil
         }
         
-        try unzippedURLs.forEach { url in
-            try fileManager.removeItem(at: url)
-        }
         return McuMgrPackage(images: images, manifest: manifest, envelope: envelope, resources: resources)
     }
 }
